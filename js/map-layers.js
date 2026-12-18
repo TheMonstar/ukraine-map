@@ -189,6 +189,8 @@ class MapLayers {
             dashboard.markerDisplayMode() === 'cluster', { disableClusteringAtZoom: 11 }
         ).addTo(dashboard.map);
         dashboard.riaEventsLayer = L.layerGroup().addTo(dashboard.map);
+        dashboard.modLineLayer = L.layerGroup().addTo(dashboard.map);
+        dashboard.gsuaLineLayer = L.layerGroup().addTo(dashboard.map);
         dashboard.owlEventsLayer = L.layerGroup().addTo(dashboard.map);
         dashboard.losLayer = L.layerGroup().addTo(dashboard.map);
         dashboard.ruShadowLayer = L.layerGroup().addTo(dashboard.map);

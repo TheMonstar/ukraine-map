@@ -208,8 +208,12 @@
                                         class="toggle-switch"></span>GSUA</label>
                                 <label class="toggle-label"><input type="checkbox" id="source-gsua-direction" /><span
                                         class="toggle-switch"></span>Direction</label>
+                                <label class="toggle-label" title="The line the General Staff's own reports imply: its clash places (GSUA, last 14 days) measured outward from DeepState's red"><input
+                                        type="checkbox" id="feature-gsua-line" /><span class="toggle-switch"></span>GSUA line</label>
                                 <label class="toggle-label"><input type="checkbox" id="feature-modr" /><span
                                         class="toggle-switch"></span>MoDR</label>
+                                <label class="toggle-label" title="The line the MoD's own reports imply: settlements it names as fighting places (MoDR, last 14 days) measured outward from RIA's painted zone"><input
+                                        type="checkbox" id="feature-mod-line" /><span class="toggle-switch"></span>MoD line</label>
                                 <label class="toggle-label" title="Grid spacing follows zoom: 100 km, 10 km, then 1 km"><input
                                         type="checkbox" id="mgrs-grid" /><span class="toggle-switch"></span>MGRS grid</label>
                                 <select id="marker-display" class="control-select" style="width:auto;"
@@ -219,6 +223,8 @@
                                     <option value="heatmap">Heatmap</option>
                                 </select>
                             </div>
+                            <div id="mod-line-stats" class="stats-text" style="white-space:pre-line;"></div>
+                            <div id="gsua-line-stats" class="stats-text" style="white-space:pre-line;"></div>
                         </div>
                         <div class="control-group">
                             <label class="control-label">Layer Comparison</label>
@@ -1592,6 +1598,7 @@ Situation report:
     <script src="js/terrain-analysis.js?577"></script>
     <script src="js/overpass.js?577"></script>
     <script src="js/weather-forecast.js?612"></script>
+    <script src="js/mod-line.js?617"></script>
     <script src="js/coords.js?598"></script>
     <script src="js/infiltration.js?580"></script>
     <script src="js/stream.js?577"></script>

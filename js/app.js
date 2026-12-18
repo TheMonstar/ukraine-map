@@ -4374,6 +4374,122 @@ class AttackMapDashboard {
         }
     }
 
+    /**
+     * The front line the MoD's own reports imply (js/mod-line.js): MoDR places of the 14 days ending on the end
+     * date, measured outward from RIA's zones of that day (or the nearest earlier one).
+     */
+    async refreshModLine() {
+        const layer = this.modLineLayer;
+        const statsEl = this.getEl('mod-line-stats');
+        const token = (this.modLineToken = (this.modLineToken || 0) + 1);
+        layer?.clearLayers();
+        if (statsEl) statsEl.textContent = '';
+        if (!layer || !this.isChecked('feature-mod-line')) return;
+
+        const [start, end] = this.reportLineWindow();
+        if (statsEl) statsEl.textContent = 'MoD line: loading…';
+        try {
+            const apiKey = localStorage.getItem('apiKey');
+            const keyParam = apiKey ? `&key=${encodeURIComponent(apiKey)}` : '';
+            const itemsP = fetch(`${API_BASE_URL}/ria-attacks?startDate=${this.formatDateYMD(start)}&endDate=${this.formatDateYMD(end)}${keyParam}`)
+                .then(r => { if (!r.ok) throw new Error(`MoDR HTTP ${r.status}`); return r.json(); });
+            const [ria, riaDay] = await this.latestPolygon(end, day =>
+                MapLayers.mergedByDate.get(`ria:${day}`, () => this.layers._loadRiaMerged(day)));
+            const items = await itemsP;
+            if (token !== this.modLineToken) return;
+            if (!ria) throw new Error('no RIA zones within a week of the end date');
+            if (!Array.isArray(items) || !items.length) throw new Error('no MoDR places in the window');
+            this.drawReportLine(layer, statsEl, ModLine.compute(items, ria), {
+                label: 'MoD line', ref: 'RIA', refDay: riaDay, start, end,
+                color: '#8b0000', pointColor: '#e67e22', behindText: 'inside RIA zone — left out'
+            });
+        } catch (err) {
+            if (token !== this.modLineToken) return;
+            console.error('MoD line unavailable:', err);
+            if (statsEl) statsEl.textContent = `MoD line: ${err.message}`;
+        }
+    }
+
+    /**
+     * The same line from the General Staff's clash places (#source-gsua data), measured outward from DeepState's
+     * red (occupied) area of the end date: the line Ukraine's own reports imply.
+     */
+    async refreshGsuaLine() {
+        const layer = this.gsuaLineLayer;
+        const statsEl = this.getEl('gsua-line-stats');
+        const token = (this.gsuaLineToken = (this.gsuaLineToken || 0) + 1);
+        layer?.clearLayers();
+        if (statsEl) statsEl.textContent = '';
+        if (!layer || !this.isChecked('feature-gsua-line')) return;
+
+        const [start, end] = this.reportLineWindow();
+        if (statsEl) statsEl.textContent = 'GSUA line: loading…';
+        try {
+            const gsua = this.sourceData.gsua;
+            if (!gsua.location.length) {
+                gsua.location = this.dataStore.normalizeLocationData(await this.dataStore.loadSourceData('engagements'));
+            }
+            const from = new Date(start); from.setHours(0, 0, 0, 0);
+            const to = new Date(end); to.setHours(23, 59, 59, 999);
+            const items = gsua.location
+                .filter(x => x._date >= from && x._date <= to && Number.isFinite(x._lat) && Number.isFinite(x._lon))
+                .map(x => ({ name: x.location, lat: x._lat, lng: x._lon, date: this.formatDateYMD(x._date), group: x.region }));
+            const RED = ['#a52714', '#ff5252', '#880e4f', '#000000'];
+            const [red, redDay] = await this.latestPolygon(end, day => MapLayers.mergedByDate.get(`ds-red:${day}`, async () => {
+                const data = await TerritoryData.load(new Date(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8)));
+                const polys = data.features
+                    .filter(f => ['Polygon', 'MultiPolygon'].includes(f.geometry.type) && RED.includes(f.properties.stroke))
+                    .flatMap(f => GeometryUtils.toTurfPolygons(f.geometry));
+                return polys.reduce((merged, p) => (merged ? turf.union(merged, p) : p), null);
+            }));
+            if (token !== this.gsuaLineToken) return;
+            if (!red) throw new Error('no DeepState map within a week of the end date');
+            if (!items.length) throw new Error('no GSUA places in the window');
+            this.drawReportLine(layer, statsEl, ModLine.compute(items, red), {
+                label: 'GSUA line', ref: 'DeepState red', refDay: redDay, start, end,
+                color: '#1f4e9c', pointColor: '#2e86de', behindText: 'inside DeepState red — left out'
+            });
+        } catch (err) {
+            if (token !== this.gsuaLineToken) return;
+            console.error('GSUA line unavailable:', err);
+            if (statsEl) statsEl.textContent = `GSUA line: ${err.message}`;
+        }
+    }
+
+    /** The 14 days ending on the map's end date. */
+    reportLineWindow() {
+        const end = new Date(this.endDate || this.maxDate || new Date());
+        const start = new Date(end);
+        start.setDate(start.getDate() - 13);
+        return [start, end];
+    }
+
+    /** load(YYYYMMDD) on the end date, then up to 6 days earlier; [polygon, day] or [null]. */
+    async latestPolygon(end, load) {
+        const day = new Date(end);
+        for (let i = 0; i < 7; i++, day.setDate(day.getDate() - 1)) {
+            const poly = await load(this.formatDateYMD(day)).catch(() => null);
+            if (poly) return [poly, day];
+        }
+        return [null, null];
+    }
+
+    drawReportLine(layer, statsEl, r, { label, ref, refDay, start, end, color, pointColor, behindText }) {
+        L.geoJSON(r.bands, { style: { stroke: false, fillColor: color, fillOpacity: 0.18 }, interactive: false }).addTo(layer);
+        r.runs.forEach(run => L.polyline(run, { color, weight: 3, dashArray: '8 6', interactive: false }).addTo(layer));
+        const style = { contact: { color: pointColor, fillOpacity: 0.9 }, strike: { color: '#7f8c8d', fillOpacity: 0.7 }, behind: { color: pointColor, fillOpacity: 0 } };
+        const kind = { contact: 'contact', strike: 'strike (beyond T)', behind: behindText };
+        r.points.forEach(p => {
+            L.circleMarker([p.lat, p.lng], { radius: 4, weight: 1.5, fillColor: style[p.cls].color, ...style[p.cls] })
+                .bindPopup(`<strong>${HtmlUtils.escape(p.name)}</strong><br>${kind[p.cls]}: ${p.d.toFixed(1)} km from ${ref}'s edge`
+                    + `<br>${HtmlUtils.escape(p.groups.join(', '))} · ${p.dates.length} day(s): ${p.dates.join(', ')}`)
+                .addTo(layer);
+        });
+        const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        if (statsEl) statsEl.textContent = `${label} ${fmt(start)}–${fmt(end)} (${ref} ${fmt(refDay)}): T = ${r.T} km · `
+            + `${r.stats.contact} contact / ${r.stats.strike} strike / ${r.stats.behind} behind · band ${Math.round(r.stats.bandKm2).toLocaleString('en')} km²`;
+    }
+
     renderModrMarkers() {
         if (!this.modrLayer) return;
         this.modrLayer.clearLayers();
@@ -5415,6 +5531,8 @@ class AttackMapDashboard {
             if (this.isChecked('feature-events')) run('Events', () => this.refreshEvents());
             if (this.isChecked('feature-ditches')) run('Ditches', () => this.refreshDitches());
             if (this.isChecked('feature-modr')) run('MoDR events', () => this.refreshModr());
+            if (this.isChecked('feature-mod-line')) run('MoD line', () => this.refreshModLine());
+            if (this.isChecked('feature-gsua-line')) run('GSUA line', () => this.refreshGsuaLine());
             if (this.isChecked('feature-ria-events')) run('RIA events', () => this.refreshRiaEvents());
             if (this.isChecked('feature-owl-events')) run('OWL events', () => this.refreshOwlEvents());
             if (this.isChecked('diff-area')) run('DeepState', () => this.renderDeepLayer?.());

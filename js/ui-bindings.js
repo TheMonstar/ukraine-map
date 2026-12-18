@@ -1099,6 +1099,9 @@ class UiBindings {
             }
         });
 
+        dashboard.bindUI('feature-mod-line', 'change', () => dashboard.refreshModLine());
+        dashboard.bindUI('feature-gsua-line', 'change', () => dashboard.refreshGsuaLine());
+
         dashboard.bindUI('feature-ria-events', 'change', async () => {
             if (dashboard.isChecked('feature-ria-events')) {
                 await dashboard.refreshRiaEvents();
@@ -4212,7 +4215,7 @@ class UiBindings {
         // Curated: toggle markup nests too inconsistently to find "layers" from the DOM
         const LAYER_CHIPS = {
             'diff-area': 'DeepState', 'suriyak-overlay': 'Suriyak', 'ria-overlay': 'RIA zones', 'source-gsua': 'GSUA',
-            'feature-modr': 'MoDR', 'mgrs-grid': 'MGRS grid', 'custom-kml-overlay': 'Custom layer',
+            'feature-modr': 'MoDR', 'feature-mod-line': 'MoD line', 'feature-gsua-line': 'GSUA line', 'mgrs-grid': 'MGRS grid', 'custom-kml-overlay': 'Custom layer',
             'shadow-ua': 'UA shadow', 'ru-shadow': 'RU shadow', 'shadow-line': 'Depth shadow', 'hex-tiles': 'Hex tiles',
             'feature-positions-ua': 'UA positions', 'feature-positions-ru': 'RU positions', 'position-change': 'Position changes',
             'feature-ditches': 'Ditches', 'feature-wire': 'Wire', 'feature-dragon': 'Teeth',
